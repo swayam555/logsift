@@ -141,7 +141,7 @@ def narrative(d: dict) -> dict:
         parts.append(f"Errors spiked at {d['spikes'][0]['t'].replace('T', ' ')}.")
     causes = []
     for s in d["signals"][:3]:
-        causes.append({"title": s["label"], "explanation": f"{s['count']} warning/error events match this pattern, starting at line {s['firstLine']}.",
+        causes.append({"title": s["label"], "explanation": (f"{s['count']} warnings or errors match this pattern" if s['count'] != 1 else "1 warning or error matches this pattern") + f", starting at line {s['firstLine']}.",
                        "clusters": s["clusters"][:3], "confidence": "medium" if s["count"] >= 3 else "low", "grounded": True})
     if not causes and top:
         causes.append({"title": "Recurring error", "explanation": top[0]["template"], "clusters": [top[0]["id"]], "confidence": "low", "grounded": True})

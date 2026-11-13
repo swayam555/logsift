@@ -17,7 +17,7 @@ export function History() {
       {error && <div className="err" role="alert">{error}</div>}
       <div className="panel">
         {rows === null ? <div className="empty">Loading…</div> : !rows.length ? (
-          <div className="empty">No analyses yet. <a className="link" href="#/">Analyse a log</a></div>
+          <div className="empty">No analyses yet. <a className="link" href="#/">Analyze a log</a></div>
         ) : (
           <table>
             <thead><tr><th>Log</th><th>Health</th><th className="hide-m" style={{ textAlign: 'right' }}>Events</th><th style={{ textAlign: 'right' }}>Errors</th><th className="hide-m" style={{ textAlign: 'right' }}>Warnings</th><th className="hide-m" style={{ textAlign: 'right' }}>Size</th><th className="hide-m">When</th><th /></tr></thead>

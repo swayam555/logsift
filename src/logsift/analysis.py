@@ -198,7 +198,8 @@ def _health(levels: Counter, n: int, spikes: list) -> str:
     if not n:
         return "empty"
     errors = levels["ERROR"] + levels["FATAL"]
-    if levels["FATAL"] or errors / n > 0.15 or len(spikes) >= 2:
+    # A ratio alone is noise for tiny logs (1 error in 4 lines is 25%): ask for a handful of errors too.
+    if levels["FATAL"] or (errors >= 5 and errors / n > 0.15) or len(spikes) >= 2:
         return "critical"
     if errors or levels["WARN"] / n > 0.1:
         return "degraded"

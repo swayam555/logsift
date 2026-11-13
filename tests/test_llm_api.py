@@ -137,3 +137,12 @@ def test_samples_endpoint():
     assert client.post("/api/samples/..%2Fpyproject.toml/analyze").status_code in (404, 405)
     assert client.post("/api/samples/README.md/analyze").status_code == 404
     assert client.get("/api/nope").status_code == 404
+
+
+def test_first_version_endpoint(sample):
+    r = client.post("/analyze-log", files={"file": ("checkout.log", sample("checkout-incident.log").encode(), "text/plain")})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["summary"].strip() and "1." in body["summary"]
+    assert client.get(body["report"]).status_code == 200
+    assert client.post("/analyze-log", files={"file": ("empty.log", b"   ", "text/plain")}).status_code == 400

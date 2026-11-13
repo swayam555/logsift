@@ -139,4 +139,6 @@ pre.trace { background: #161a1d; color: #e6e3da; padding: 10px 12px; border-radi
   .top .pill .t { display: none; }
   .rhead { flex-direction: column; }
   .hide-m { display: none; }
+  th, td { padding-left: 8px; padding-right: 8px; }
+  td .name { white-space: normal; overflow-wrap: anywhere; }
 }

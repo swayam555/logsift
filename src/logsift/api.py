@@ -67,6 +67,23 @@ async def analyze(file: UploadFile | None = File(None), text: str | None = Form(
     return store.get(aid)
 
 
+@app.post("/analyze-log")
+async def analyze_log(file: UploadFile = File(...)):
+    """First-version endpoint: one uploaded log in, a plain-language summary out.
+
+    Runs the same pipeline as /api/analyze (and saves to history), then flattens the result
+    into a numbered summary, so scripts that only read "summary" keep working.
+    """
+    a = await analyze(file=file, text=None, name=None, explain=True)
+    x = a.get("explanation") or {}
+    points = [rc["title"] + (f": {rc['explanation']}" if rc.get("explanation") else "") for rc in x.get("rootCauses") or []]
+    points += list(x.get("warnings") or [])
+    summary = (x.get("summary") or "").strip()
+    if points:
+        summary = (summary + "\n\n" if summary else "") + "\n".join(f"{i}. {p}" for i, p in enumerate(points, 1))
+    return {"summary": summary or "No problems found in this log.", "analysisId": a["id"], "report": f"/api/analyses/{a['id']}/report.md"}
+
+
 SAMPLES = Path(os.getenv("LOGSIFT_SAMPLES", Path(__file__).resolve().parents[2] / "samples"))
 SAMPLE_INFO = {
     "checkout-incident.log": "Java checkout service: disk fills, DB writes fail, requests time out",

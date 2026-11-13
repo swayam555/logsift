@@ -46,7 +46,7 @@ export function Analyze({ health, go }: { health: Health | null; go: (path: stri
               <button role="tab" aria-selected={tab === 'paste'} className={tab === 'paste' ? 'on' : ''} onClick={() => setTab('paste')}>Paste text</button>
             </div>
             {busy ? (
-              <div className="busy"><div className="spin" /><div><b>Analysing</b><div className="muted small">{waiting}</div></div></div>
+              <div className="busy"><div className="spin" /><div><b>Analyzing</b><div className="muted small">{waiting}</div></div></div>
             ) : tab === 'file' ? (
               <div className={`drop${over ? ' over' : ''}`}
                 onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -63,7 +63,7 @@ export function Analyze({ health, go }: { health: Health | null; go: (path: stri
                   <input type="text" aria-label="Name (optional)" placeholder="Name (optional)" value={name} onChange={e => setName(e.target.value)} style={{ width: 220 }} />
                   <span className="grow" />
                   <span className="muted small">{fmtNum(text ? text.split('\n').length : 0)} lines</span>
-                  <button className="btn primary" disabled={!text.trim()} onClick={() => run('Reading pasted text', () => api.analyzeText(text, name.trim() || undefined, useModel))}>Analyse</button>
+                  <button className="btn primary" disabled={!text.trim()} onClick={() => run('Reading pasted text', () => api.analyzeText(text, name.trim() || undefined, useModel))}>Analyze</button>
                 </div>
               </div>
             )}

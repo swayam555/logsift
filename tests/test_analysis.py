@@ -121,3 +121,10 @@ def test_naive_timestamps_inherit_file_offset():
     assert evs[1].ts.isoformat() == "2026-11-12T18:38:01+05:30"
     assert (evs[1].ts - evs[0].ts).total_seconds() == 1
     assert list(parse(["2026-01-01 10:00:00 INFO x"]))[0].ts.utcoffset().total_seconds() == 0
+
+
+def test_health_needs_more_than_a_couple_of_errors():
+    small = analyze_text("2026-01-01 10:00:00 ERROR boom\n2026-01-01 10:00:01 WARN slow\n2026-01-01 10:00:02 INFO ok", filename="s.log")["digest"]
+    assert small["health"] == "degraded"
+    many = analyze_text("\n".join(f"2026-01-01 10:00:{i:02d} ERROR boom {i}" for i in range(6)), filename="m.log")["digest"]
+    assert many["health"] == "critical"

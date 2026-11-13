@@ -78,6 +78,7 @@ All settings are listed in `.env.example`.
 | `DELETE` | `/api/analyses/{id}` | |
 | `GET` | `/api/samples`, `POST /api/samples/{name}/analyze` | bundled sample logs |
 | `GET` | `/api/health` | status, plus which model is configured and whether it's reachable |
+| `POST` | `/analyze-log` | first-version endpoint: multipart `file` in, `{summary, analysisId, report}` out (also saved to history) |
 
 History is stored in SQLite (`LOGSIFT_DB`, default `data/logsift.db`). Uploads are capped at `LOGSIFT_MAX_MB` (default 50 MB, checked after decompression). Binary files are rejected.
 
