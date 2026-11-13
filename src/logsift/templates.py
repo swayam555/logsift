@@ -27,7 +27,7 @@ MASKS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"\b\d+(?:\.\d+)?\s?(?:B|KB|MB|GB|TB|KiB|MiB|GiB|bytes)\b"), "<SIZE>"),
     (re.compile(r"\b\d+(?:\.\d+)?%"), "<PCT>"),
     (re.compile(r"\"[^\"]{1,200}\"|'[^']{1,200}'"), "<STR>"),
-    (re.compile(r"(?<=[=:#])\s?[\w.\-]+"), "<VAL>"),
+    (re.compile(r"(?<=[=#])\s?[\w.\-]+|(?<=:)[\w.\-]+"), "<VAL>"),
     (re.compile(r"\b[A-Za-z]*\d+[A-Za-z\d]*\b"), "<NUM>"),
 ]
 
@@ -75,9 +75,14 @@ class Clusterer:
         self.by_key: dict[tuple[int, str], list[Cluster]] = defaultdict(list)
         self.all: list[Cluster] = []
 
-    def _match(self, tokens: list[str]) -> Cluster | None:
-        # bucket by token count + first token, like the first two levels of a parse tree
-        key = (len(tokens), tokens[0] if tokens else "")
+    @staticmethod
+    def _key(tokens: list[str], level: str, tag: str = "") -> tuple:
+        # bucket by token count + first token (the first two levels of a parse tree),
+        # and by level: "GET <PATH> -> 200" and "... -> 502" must never merge
+        return (len(tokens), tokens[0] if tokens else "", level, tag)
+
+    def _match(self, tokens: list[str], level: str, tag: str = "") -> Cluster | None:
+        key = self._key(tokens, level, tag)
         best, best_score = None, 0.0
         for c in self.by_key[key]:
             same = sum(1 for a, b in zip(c.tokens, tokens) if a == b or a == "<*>")
@@ -87,13 +92,18 @@ class Clusterer:
         return best if best is not None and best_score >= self.similarity else None
 
     def add(self, ev) -> Cluster:
-        masked = mask(ev.message)
+        if getattr(ev, "fmt", None) == "access" and ev.fields:
+            # keep the status code literal; group routes
+            masked = f'{ev.fields["method"]} {mask(ev.fields["path"])} -> {ev.fields["status"]}'
+            tag = str(ev.fields["status"])
+        else:
+            masked, tag = mask(ev.message), ""
         tokens = masked.split(" ")
-        c = self._match(tokens)
+        c = self._match(tokens, ev.level, tag)
         if c is None:
             cid = hashlib.sha1(masked.encode()).hexdigest()[:8]
             c = Cluster(cid, masked, tokens, ev.level)
-            self.by_key[(len(tokens), tokens[0] if tokens else "")].append(c)
+            self.by_key[self._key(tokens, ev.level, tag)].append(c)
             self.all.append(c)
         else:
             if c.tokens != tokens:

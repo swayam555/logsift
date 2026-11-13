@@ -19,7 +19,7 @@ TIMEOUT_RX = re.compile(r"time(?:d)?\s?out|deadline exceeded|ETIMEDOUT|read time
 CONN_RX = re.compile(r"connection (?:refused|reset|closed|lost)|ECONNREFUSED|ECONNRESET|broken pipe|no route to host|unreachable", re.I)
 OOM_RX = re.compile(r"out of memory|OutOfMemoryError|OOMKilled|oom-kill|Killed process|heap space|cannot allocate memory", re.I)
 DISK_RX = re.compile(r"disk (?:usage|full|space)|no space left|ENOSPC|filesystem .* full|inode", re.I)
-AUTH_RX = re.compile(r"unauthori[sz]ed|forbidden|permission denied|access denied|invalid (?:token|credentials|password)|authentication failed|401|403", re.I)
+AUTH_RX = re.compile(r"unauthori[sz]ed|forbidden|permission denied|access denied|invalid (?:token|credentials|password)|authentication failed|-> 40[13]$|\b(?:HTTP|status|code)[ =:]*40[13]\b", re.I)
 DB_RX = re.compile(r"deadlock|lock wait timeout|too many connections|connection pool|SQLSTATE|duplicate key|database|psql|mysql|mongo|redis", re.I)
 RETRY_RX = re.compile(r"retry|retrying|reconnect(?:ing)?|backoff|attempt \d+", re.I)
 DURATION_RX = re.compile(r"(\d+(?:\.\d+)?)\s?(ms|s|sec|seconds)\b")
@@ -149,19 +149,35 @@ def _timeline(per_minute: dict[str, Counter], start: datetime | None, end: datet
     return {"bucket": bucket_min, "points": points}
 
 
-def _spikes(timeline: dict) -> list[dict]:
+def _spikes(timeline: dict, window: int = 10) -> list[dict]:
+    """Error bursts. Each bucket is compared with the buckets *before* it (rolling
+    baseline), so both a short burst and a step change ("errors start at 09:17 and
+    never stop") are caught at their onset. Consecutive flagged buckets become one
+    episode with a start, an end and a peak."""
     pts = timeline.get("points") or []
-    if len(pts) < 5:
+    if len(pts) < 4:
         return []
-    errs = [p["error"] for p in pts]
-    mean = statistics.fmean(errs)
-    sd = statistics.pstdev(errs) or 1.0
-    out = []
-    for p in pts:
-        z = (p["error"] - mean) / sd
-        if p["error"] >= 3 and z >= 2.5:
-            out.append({"t": p["t"], "errors": p["error"], "z": round(z, 1), "baseline": round(mean, 2)})
-    return out[:10]
+    episodes: list[dict] = []
+    prev_flag = False
+    for i, p in enumerate(pts):
+        e = p["error"]
+        prior = [q["error"] for q in pts[max(0, i - window):i]]
+        flag = False
+        if len(prior) >= 3 and e >= 3:
+            mean = statistics.fmean(prior)
+            sd = max(statistics.pstdev(prior), 1.0)
+            z = (e - mean) / sd
+            flag = z >= 3 and e >= 2 * mean
+        if flag and prev_flag and episodes:
+            ep = episodes[-1]
+            ep["until"] = p["t"]
+            if e > ep["errors"]:
+                ep["errors"], ep["peak"] = e, p["t"]
+        elif flag:
+            episodes.append({"t": p["t"], "until": p["t"], "peak": p["t"], "errors": e, "z": round(z, 1), "baseline": round(mean, 2)})
+        prev_flag = flag
+    episodes.sort(key=lambda x: -x["z"])
+    return sorted(episodes[:10], key=lambda x: x["t"])
 
 
 def _health(levels: Counter, n: int, spikes: list) -> str:
