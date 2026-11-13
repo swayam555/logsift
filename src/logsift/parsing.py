@@ -114,7 +114,7 @@ _ACCESS = re.compile(
 )
 _SYSLOG = re.compile(r"^(?P<time>[A-Z][a-z]{2} {1,2}\d{1,2} \d{2}:\d{2}:\d{2}) (?P<host>\S+) (?P<prog>[\w.\-/]+)(?:\[(?P<pid>\d+)\])?: (?P<msg>.*)$")
 _LEVEL_TOKEN = re.compile(r"(?:^|[\s\[|(<])(" + "|".join(sorted(set(LEVELS) | set(LEVEL_ALIASES) - {"E", "W", "I", "D", "F"}, key=len, reverse=True)) + r")(?=[\s\]|):>]|$)", re.I)
-_ANDROID = re.compile(r"^\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\s+\d+\s+\d+ (?P<lvl>[VDIWEF]) (?P<tag>[^:]+): (?P<msg>.*)$")
+_ANDROID = re.compile(r"^(?P<mo>\d{2})-(?P<d>\d{2}) (?P<hms>\d{2}:\d{2}:\d{2})\.(?P<ms>\d{3})\s+\d+\s+\d+ (?P<lvl>[VDIWEF]) (?P<tag>[^:]+): (?P<msg>.*)$")
 _SOURCE = [
     re.compile(r"\[(?P<s>[A-Za-z][\w.\-]{2,40})\]"),                       # [UserService]
     re.compile(r"\b(?P<s>[a-z][\w]*(?:\.[a-z][\w]*){1,}\.[A-Z]\w+)\b"),     # com.acme.UserService (java logger)
@@ -180,7 +180,12 @@ def parse_line(line: str, line_no: int, year_hint: int | None = None) -> Event:
 
     m = _ANDROID.match(s)
     if m:
-        return Event(line_no, s, m["msg"], norm_level(m["lvl"]) or "INFO", parse_ts(s), m["tag"].strip(), "logcat")
+        try:  # logcat has no year
+            hh, mi, ss = map(int, m["hms"].split(":"))
+            ts = datetime(year_hint or datetime.now(timezone.utc).year, int(m["mo"]), int(m["d"]), hh, mi, ss, int(m["ms"]) * 1000, tzinfo=timezone.utc)
+        except ValueError:
+            ts = None
+        return Event(line_no, s, m["msg"], norm_level(m["lvl"]) or "INFO", ts, m["tag"].strip(), "logcat")
 
     m = _SYSLOG.match(s)
     if m:
