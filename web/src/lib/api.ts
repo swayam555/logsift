@@ -8,7 +8,7 @@ export interface Cluster {
 export interface Signal { key: string; label: string; count: number; clusters: string[]; firstLine: number }
 export interface Spike { t: string; until: string; peak: string; errors: number; z: number; baseline: number }
 export interface Point { t: string; error: number; warn: number; info: number }
-export interface Finding { severity: 'high' | 'medium' | 'low'; title: string; detail: string; clusters: string[]; line: number | null }
+export interface Finding { severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; title: string; detail: string; clusters: string[]; line: number | null }
 export interface Digest {
   file: { name: string; bytes: number; lines: number; events: number; formats: Record<string, number> };
   window: { start: string | null; end: string | null; seconds: number | null };

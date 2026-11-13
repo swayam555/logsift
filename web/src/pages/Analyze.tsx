@@ -68,8 +68,8 @@ export function Analyze({ health, go }: { health: Health | null; go: (path: stri
               </div>
             )}
             {!busy && (
-              <label className="row small muted" style={{ marginTop: 14, gap: 7 }}>
-                <input type="checkbox" checked={useModel} onChange={e => setUseModel(e.target.checked)} />
+              <label className="small muted" style={{ display: 'block', marginTop: 14 }}>
+                <input type="checkbox" checked={useModel} onChange={e => setUseModel(e.target.checked)} style={{ marginRight: 7, verticalAlign: -2 }} />
                 Explain with the model {health && (llmOn ? <span>({health.llm.provider} · {health.llm.model})</span> : <span>(not available, the rule-based summary is used instead)</span>)}
               </label>
             )}

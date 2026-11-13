@@ -133,7 +133,7 @@ export function Report({ id, go }: { id: string; go: (p: string) => void }) {
                     <td><Tpl t={c.template} /><div className="muted small mono">{c.id}{Object.keys(c.sources).length > 0 && ` · ${Object.keys(c.sources).slice(0, 3).join(', ')}`}</div></td>
                     <td className="num"><b>{fmtNum(c.count)}</b></td>
                     <td className="hide-m"><Spark data={series(c, d.timeline.points.map(p => p.t))} /></td>
-                    <td className="muted hide-m" style={{ whiteSpace: 'nowrap' }}>{c.firstSeen ? fmtTime(c.firstSeen).slice(11) : ''} <span className="small">line {fmtNum(c.firstLine)}</span></td>
+                    <td className="muted hide-m" style={{ whiteSpace: 'nowrap' }}>{c.firstSeen ? fmtTime(c.firstSeen).slice(11, 19) : ''} <span className="small">line {fmtNum(c.firstLine)}</span></td>
                   </tr>
                   {openCluster === c.id && (
                     <tr><td colSpan={5} className="detail"><ClusterDetail c={c} onEvents={() => showCluster(c.id)} /></td></tr>

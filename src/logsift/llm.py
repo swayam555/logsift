@@ -131,7 +131,7 @@ def narrative(d: dict) -> dict:
     errs = lv["ERROR"] + lv["FATAL"]
     win = d["window"]
     span = f" over {_human_secs(win['seconds'])}" if win.get("seconds") else ""
-    parts = [f"{n} events{span}: {errs} errors, {lv['WARN']} warnings."]
+    parts = [f"{_n(n, 'event')}{span}: {_n(errs, 'error')}, {_n(lv['WARN'], 'warning')}."]
     top = [c for c in d["clusters"] if c["level"] in ("ERROR", "FATAL")][:2]
     if top:
         parts.append("Most errors look like “" + top[0]["template"][:140] + f"” ({top[0]['count']}×).")
@@ -156,6 +156,10 @@ def narrative(d: dict) -> dict:
     if top and not recs: recs.append(f"Start at line {top[0]['firstLine']}, the first occurrence of the most frequent error.")
     return {"source": "rules", "provider": "none", "model": None, "latencyMs": 0, "summary": " ".join(parts),
             "rootCauses": causes, "warnings": [], "recommendations": recs}
+
+
+def _n(k: int, word: str) -> str:
+    return f"{k} {word}" if k == 1 else f"{k} {word}s"
 
 
 def _human_secs(s: int) -> str:

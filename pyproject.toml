@@ -1,7 +1,7 @@
 [project]
 name = "logsift"
 version = "0.1.0"
-description = "Add your description here"
+description = "Turn a raw log file into grouped errors, a timeline, spikes and a plain-language explanation"
 readme = "README.md"
 authors = [
     { name = "Swayam", email = "swayambajpai333@gmail.com" }
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-logsift = "logsift:main"
+logsift = "logsift:_entry"
 
 [build-system]
 requires = ["uv_build>=0.13.3,<0.14.0"]

@@ -90,3 +90,7 @@ def main(argv: list[str] | None = None) -> int:
             for r in x["recommendations"]:
                 print(f"  - {r}")
     return 0
+
+
+def _entry() -> None:
+    raise SystemExit(main())

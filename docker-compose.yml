@@ -1,0 +1,25 @@
+services:
+  logsift:
+    build: .
+    ports: ["8044:8044"]
+    # values come from your shell or a .env file next to this one (see .env.example)
+    environment:
+      LOGSIFT_LLM: ${LOGSIFT_LLM:-auto}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral}
+      LOGSIFT_API_KEY: ${LOGSIFT_API_KEY:-}
+      LOGSIFT_BASE_URL: ${LOGSIFT_BASE_URL:-https://api.groq.com/openai/v1}
+      LOGSIFT_MODEL: ${LOGSIFT_MODEL:-llama-3.3-70b-versatile}
+    volumes: [logsift-data:/data]
+    restart: unless-stopped
+
+  # Local model, nothing leaves the machine:  docker compose --profile ollama up -d
+  # then once:  docker compose exec ollama ollama pull mistral
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ollama]
+    volumes: [ollama-models:/root/.ollama]
+
+volumes:
+  logsift-data:
+  ollama-models:
