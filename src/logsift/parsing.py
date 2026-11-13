@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Iterable, Iterator
 
 LEVELS = ("FATAL", "ERROR", "WARN", "INFO", "DEBUG", "TRACE")
@@ -56,9 +56,13 @@ def norm_level(v: str | None) -> str | None:
 
 
 # ------------------------------------------------------------------ timestamps
+# Marker for timestamps written without an offset. parse() swaps it for the most
+# recent explicit offset in the same file (nginx error logs are local time while
+# the access log next to them says +05:30), or UTC if the file never has one.
+NAIVE = timezone(timedelta(0), "naive")
 _TS_PATTERNS = [
     # 2024-07-01 12:02:15,123 / 2024-07-01T12:02:15.123Z / +05:30
-    (re.compile(r"(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})?)"), "iso"),
+    (re.compile(r"(\d{4}[-/]\d{2}[-/]\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})?)"), "iso"),
     # 01/Jul/2024:12:02:15 +0000  (access logs)
     (re.compile(r"(\d{2}/[A-Z][a-z]{2}/\d{4}:\d{2}:\d{2}:\d{2}(?: [+-]\d{4})?)"), "clf"),
     # Jul  1 12:02:15 (syslog, no year)
@@ -74,7 +78,7 @@ def parse_ts(text: str, year_hint: int | None = None) -> datetime | None:
         s = m.group(1)
         try:
             if kind == "iso":
-                s2 = s.replace(",", ".").replace(" ", "T", 1)
+                s2 = s.replace(",", ".").replace("/", "-").replace(" ", "T", 1)
                 if s2.endswith("Z"):
                     s2 = s2[:-1] + "+00:00"
                 # trim nanoseconds to microseconds
@@ -86,7 +90,7 @@ def parse_ts(text: str, year_hint: int | None = None) -> datetime | None:
                 d = datetime.strptime(s, "%d/%b/%Y:%H:%M:%S %z") if " " in s else datetime.strptime(s, "%d/%b/%Y:%H:%M:%S")
             else:
                 d = datetime.strptime(f"{year_hint or datetime.now().year} {s}", "%Y %b %d %H:%M:%S")
-            return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+            return d if d.tzinfo else d.replace(tzinfo=NAIVE)
         except ValueError:
             continue
     return None
@@ -116,8 +120,8 @@ _SYSLOG = re.compile(r"^(?P<time>[A-Z][a-z]{2} {1,2}\d{1,2} \d{2}:\d{2}:\d{2}) (
 _LEVEL_TOKEN = re.compile(r"(?:^|[\s\[|(<])(" + "|".join(sorted(set(LEVELS) | set(LEVEL_ALIASES) - {"E", "W", "I", "D", "F"}, key=len, reverse=True)) + r")(?=[\s\]|):>]|$)", re.I)
 _ANDROID = re.compile(r"^(?P<mo>\d{2})-(?P<d>\d{2}) (?P<hms>\d{2}:\d{2}:\d{2})\.(?P<ms>\d{3})\s+\d+\s+\d+ (?P<lvl>[VDIWEF]) (?P<tag>[^:]+): (?P<msg>.*)$")
 _SOURCE = [
-    re.compile(r"\[(?P<s>[A-Za-z][\w.\-]{2,40})\]"),                       # [UserService]
     re.compile(r"\b(?P<s>[a-z][\w]*(?:\.[a-z][\w]*){1,}\.[A-Z]\w+)\b"),     # com.acme.UserService (java logger)
+    re.compile(r"\[(?P<s>[A-Za-z][\w.\-]{2,40})\]"),                       # [UserService]
     re.compile(r"\bin (?P<s>[A-Z][A-Za-z0-9]+(?:Service|Controller|Client|Worker|Handler|Manager|Repository|Job))\b"),
     re.compile(r"^(?P<s>[a-z][\w\-]{2,30}):\s"),                           # service: message
 ]
@@ -182,7 +186,7 @@ def parse_line(line: str, line_no: int, year_hint: int | None = None) -> Event:
     if m:
         try:  # logcat has no year
             hh, mi, ss = map(int, m["hms"].split(":"))
-            ts = datetime(year_hint or datetime.now(timezone.utc).year, int(m["mo"]), int(m["d"]), hh, mi, ss, int(m["ms"]) * 1000, tzinfo=timezone.utc)
+            ts = datetime(year_hint or datetime.now(timezone.utc).year, int(m["mo"]), int(m["d"]), hh, mi, ss, int(m["ms"]) * 1000, tzinfo=NAIVE)
         except ValueError:
             ts = None
         return Event(line_no, s, m["msg"], norm_level(m["lvl"]) or "INFO", ts, m["tag"].strip(), "logcat")
@@ -223,6 +227,7 @@ def parse(lines: Iterable[str], max_events: int = 500_000) -> Iterator[Event]:
     """Yield events, folding continuation lines into the previous event."""
     current: Event | None = None
     year_hint = datetime.now().year
+    last_tz = timezone.utc
     for i, line in enumerate(lines, start=1):
         if not line.strip():
             continue
@@ -237,6 +242,11 @@ def parse(lines: Iterable[str], max_events: int = 500_000) -> Iterator[Event]:
             if max_events <= 0:
                 return
         current = parse_line(line, i, year_hint)
+        if current.ts is not None:
+            if current.ts.tzinfo is NAIVE:
+                current.ts = current.ts.replace(tzinfo=last_tz)
+            else:
+                last_tz = current.ts.tzinfo
     if current is not None:
         yield current
 

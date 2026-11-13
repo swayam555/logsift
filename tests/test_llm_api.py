@@ -127,3 +127,13 @@ def test_api_reexplain_with_model(fake_model, sample, monkeypatch):
     x = client.post(f"/api/analyses/{a['id']}/explain").json()
     assert x["source"] == "llm" and x["rootCauses"][0]["clusters"] == [cid]
     assert client.get(f"/api/analyses/{a['id']}").json()["explanation"]["summary"].startswith("Upstream")
+
+
+def test_samples_endpoint():
+    names = [s["name"] for s in client.get("/api/samples").json()]
+    assert names == ["checkout-incident.log", "nginx-502.log", "worker-oom.jsonl"]
+    r = client.post("/api/samples/nginx-502.log/analyze")
+    assert r.status_code == 201 and r.json()["digest"]["http"]["status"]["5xx"] == 146
+    assert client.post("/api/samples/..%2Fpyproject.toml/analyze").status_code in (404, 405)
+    assert client.post("/api/samples/README.md/analyze").status_code == 404
+    assert client.get("/api/nope").status_code == 404

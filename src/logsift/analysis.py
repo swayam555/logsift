@@ -117,7 +117,7 @@ def analyze_lines(lines, *, filename: str = "log", size: int = 0) -> dict:
         "timeline": timeline,
         "sources": [{"name": k, "count": v} for k, v in sources.most_common(12)],
         "stackTraces": traces,
-        "slowOps": sorted(slow_ops, key=lambda x: -x["seconds"])[:10],
+        "slowOps": _slowest_per_cluster(slow_ops),
         "http": None if not http["total"] else {
             "total": http["total"], "status": dict(sorted(http["status"].items())),
             "top5xx": [{"route": k, "count": v} for k, v in http["paths5xx"].most_common(8)],
@@ -147,6 +147,20 @@ def _timeline(per_minute: dict[str, Counter], start: datetime | None, end: datet
         points.append({"t": k, "error": c["ERROR"] + c["FATAL"], "warn": c["WARN"], "info": c["INFO"] + c["DEBUG"] + c["TRACE"]})
         cur += timedelta(minutes=bucket_min)
     return {"bucket": bucket_min, "points": points}
+
+
+def _slowest_per_cluster(ops: list[dict], limit: int = 10) -> list[dict]:
+    """One row per message group (its slowest occurrence), with how often it was slow."""
+    best: dict[str, dict] = {}
+    for o in ops:
+        b = best.get(o["cluster"])
+        if b is None:
+            best[o["cluster"]] = {**o, "occurrences": 1}
+        else:
+            b["occurrences"] += 1
+            if o["seconds"] > b["seconds"]:
+                b.update(line=o["line"], seconds=o["seconds"], message=o["message"])
+    return sorted(best.values(), key=lambda x: -x["seconds"])[:limit]
 
 
 def _spikes(timeline: dict, window: int = 10) -> list[dict]:

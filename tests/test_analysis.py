@@ -111,3 +111,13 @@ def test_untimestamped_lines():
 def test_parse_line_level_words():
     assert parse_line("[2026-01-01 10:00:00] CRITICAL: disk gone", 1).level == "FATAL"
     assert parse_line("2026-01-01T10:00:00Z [warning] hmm", 1).level == "WARN"
+
+
+def test_naive_timestamps_inherit_file_offset():
+    evs = list(parse([
+        '1.1.1.1 - - [12/Nov/2026:18:38:00 +0530] "GET /a HTTP/1.1" 502 1 "-" "x"',
+        "2026/11/12 18:38:01 [error] 31#31: *9 connect() failed (111: Connection refused) while connecting to upstream",
+    ]))
+    assert evs[1].ts.isoformat() == "2026-11-12T18:38:01+05:30"
+    assert (evs[1].ts - evs[0].ts).total_seconds() == 1
+    assert list(parse(["2026-01-01 10:00:00 INFO x"]))[0].ts.utcoffset().total_seconds() == 0

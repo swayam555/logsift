@@ -67,6 +67,30 @@ async def analyze(file: UploadFile | None = File(None), text: str | None = Form(
     return store.get(aid)
 
 
+SAMPLES = Path(os.getenv("LOGSIFT_SAMPLES", Path(__file__).resolve().parents[2] / "samples"))
+SAMPLE_INFO = {
+    "checkout-incident.log": "Java checkout service: disk fills, DB writes fail, requests time out",
+    "nginx-502.log": "nginx access + error log: upstream refuses connections, 502 burst",
+    "worker-oom.jsonl": "JSON-lines worker that runs out of heap and restarts",
+}
+
+
+@app.get("/api/samples")
+def samples():
+    return [{"name": n, "description": d, "bytes": (SAMPLES / n).stat().st_size} for n, d in SAMPLE_INFO.items() if (SAMPLES / n).is_file()]
+
+
+@app.post("/api/samples/{name}/analyze", status_code=201)
+async def analyze_sample(name: str):
+    if name not in SAMPLE_INFO or not (SAMPLES / name).is_file():
+        raise HTTPException(404, "No such sample")
+    raw = (SAMPLES / name).read_bytes()
+    result = await run_in_threadpool(analyze_lines, raw.decode().splitlines(), filename=name, size=len(raw))
+    explanation = await run_in_threadpool(llm.explain, result["digest"])
+    aid = await run_in_threadpool(store.save, name, len(raw), result, explanation)
+    return store.get(aid)
+
+
 @app.get("/api/analyses")
 def list_analyses(limit: int = Query(50, le=200)):
     return store.list(limit)
@@ -118,6 +142,8 @@ if (_dist / "index.html").exists():
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(404, "Not found")
         f = _dist / path
         return FileResponse(f if path and f.is_file() else _dist / "index.html")
 
